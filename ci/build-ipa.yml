@@ -1,0 +1,164 @@
+name: Build unsigned IPA
+
+"on":
+  workflow_dispatch:
+  push:
+    branches:
+      - main
+    tags:
+      - "v*"
+
+permissions:
+  contents: write
+  issues: write
+
+jobs:
+  build:
+    name: Build Music-C iOS (unsigned)
+    runs-on: macos-15
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Decode app icon (stored as base64 text)
+        run: |
+          base64 -D -i MusicC/Assets.xcassets/AppIcon.appiconset/icon-1024.png.b64 \
+            -o MusicC/Assets.xcassets/AppIcon.appiconset/icon-1024.png
+          ls -l MusicC/Assets.xcassets/AppIcon.appiconset/
+
+      - name: Build (unsigned)
+        id: build
+        continue-on-error: true
+        run: |
+          set -o pipefail
+          {
+            xcodebuild -version
+            if command -v xcodegen >/dev/null 2>&1; then
+              echo "xcodegen already installed: $(xcodegen --version)"
+            else
+              brew install xcodegen
+            fi
+            xcodegen generate
+            xcodebuild build \
+              -project MusicC.xcodeproj \
+              -scheme MusicC \
+              -sdk iphoneos \
+              -configuration Release \
+              -destination 'generic/platform=iOS' \
+              -derivedDataPath build \
+              CODE_SIGNING_ALLOWED=NO \
+              CODE_SIGNING_REQUIRED=NO \
+              CODE_SIGN_IDENTITY=""
+          } 2>&1 | tee build.log
+
+      - name: Package unsigned IPA
+        id: package
+        if: steps.build.outcome == 'success'
+        continue-on-error: true
+        run: |
+          set -o pipefail
+          {
+            APP_PATH="build/Build/Products/Release-iphoneos/MusicC.app"
+            if [ ! -d "$APP_PATH" ]; then
+              echo "MusicC.app not found at $APP_PATH"
+              find build -name "*.app" -maxdepth 6 || true
+              exit 1
+            fi
+            rm -rf Payload Music-C-iOS-unsigned.ipa
+            mkdir -p Payload
+            cp -R "$APP_PATH" Payload/
+            zip -qry Music-C-iOS-unsigned.ipa Payload
+            rm -rf Payload
+            SIZE_BYTES=$(stat -f%z Music-C-iOS-unsigned.ipa)
+            SHA256=$(shasum -a 256 Music-C-iOS-unsigned.ipa | awk '{print $1}')
+            echo "IPA size: ${SIZE_BYTES} bytes"
+            echo "IPA SHA256: ${SHA256}"
+            printf 'size=%s\nsha256=%s\n' "$SIZE_BYTES" "$SHA256" > ipa-info.txt
+            {
+              echo "## Music-C iOS unsigned IPA"
+              echo ""
+              echo "- File: \`Music-C-iOS-unsigned.ipa\`"
+              echo "- Size: ${SIZE_BYTES} bytes"
+              echo "- SHA256: \`${SHA256}\`"
+              echo "- Install with SideStore/AltStore (free Apple ID: refresh every 7 days)."
+            } >> "$GITHUB_STEP_SUMMARY"
+          } 2>&1 | tee -a build.log
+
+      - name: Upload IPA artifact
+        if: steps.package.outcome == 'success'
+        uses: actions/upload-artifact@v4
+        with:
+          name: Music-C-iOS-unsigned
+          path: Music-C-iOS-unsigned.ipa
+          if-no-files-found: error
+
+      - name: Attach IPA to prerelease (branch builds)
+        if: steps.package.outcome == 'success' && !startsWith(github.ref, 'refs/tags/v')
+        uses: softprops/action-gh-release@v2
+        with:
+          tag_name: build-${{ github.run_number }}
+          name: Music-C iOS build ${{ github.run_number }}
+          prerelease: true
+          files: Music-C-iOS-unsigned.ipa
+          fail_on_unmatched_files: true
+          body: |
+            Unsigned IPA built by GitHub Actions (run ${{ github.run_number }}, commit ${{ github.sha }}).
+            Install with SideStore/AltStore; free Apple ID needs refresh every 7 days.
+
+      - name: Attach IPA to GitHub Release (v* tags)
+        if: steps.package.outcome == 'success' && startsWith(github.ref, 'refs/tags/v')
+        uses: softprops/action-gh-release@v2
+        with:
+          files: Music-C-iOS-unsigned.ipa
+          fail_on_unmatched_files: true
+
+      - name: Report result as issue
+        if: always()
+        env:
+          GH_TOKEN: ${{ github.token }}
+          BUILD_OUTCOME: ${{ steps.build.outcome }}
+          PACKAGE_OUTCOME: ${{ steps.package.outcome }}
+        run: |
+          if [ "$BUILD_OUTCOME" = "success" ] && [ "$PACKAGE_OUTCOME" = "success" ]; then
+            STATUS="success"
+          else
+            STATUS="failure"
+          fi
+          {
+            echo "CI run ${{ github.run_number }} — ${STATUS}"
+            echo ""
+            echo "- Commit: ${{ github.sha }}"
+            echo "- Ref: ${{ github.ref }}"
+            echo "- Build outcome: ${BUILD_OUTCOME}"
+            echo "- Package outcome: ${PACKAGE_OUTCOME}"
+            if [ -f ipa-info.txt ]; then
+              echo "- IPA: Music-C-iOS-unsigned.ipa"
+              sed 's/^/- IPA /' ipa-info.txt
+              if [ "${{ github.ref }}" = "refs/heads/main" ]; then
+                echo "- Release tag: build-${{ github.run_number }} (prerelease, asset Music-C-iOS-unsigned.ipa)"
+              else
+                echo "- Release tag: ${{ github.ref_name }} (asset Music-C-iOS-unsigned.ipa)"
+              fi
+            fi
+            echo ""
+            echo "Last 250 lines of build.log:"
+            echo ""
+            echo '```'
+            if [ -f build.log ]; then
+              tail -n 250 build.log | head -c 50000
+            else
+              echo "(no build.log)"
+            fi
+            echo ""
+            echo '```'
+          } > issue-body.md
+          gh issue create \
+            --title "[CI] run ${{ github.run_number }} ${STATUS} ${{ github.sha }}" \
+            --body-file issue-body.md
+
+      - name: Fail job if build or packaging failed
+        if: steps.build.outcome != 'success' || steps.package.outcome != 'success'
+        run: |
+          echo "Build outcome: ${{ steps.build.outcome }}"
+          echo "Package outcome: ${{ steps.package.outcome }}"
+          exit 1
