@@ -1,0 +1,24 @@
+# Xcode
+*.xcodeproj/
+*.xcworkspace/
+xcuserdata/
+DerivedData/
+build/
+*.ipa
+Payload/
+
+# SwiftPM / CocoaPods (not used in MVP, kept for later phases)
+.build/
+Pods/
+
+# macOS
+.DS_Store
+
+# Local secrets / config — never commit OAuth client secrets or tokens
+*.local
+local.properties
+.env
+
+# Decoded in CI from icon-1024.png.b64 (snapshot push is text-only)
+MusicC/Assets.xcassets/AppIcon.appiconset/icon-1024.png
+CI_LOG.md

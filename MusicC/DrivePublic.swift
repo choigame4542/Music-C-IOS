@@ -1,0 +1,215 @@
+import Foundation
+
+/// Google Drive qua link công khai (ai có link cũng xem được).
+///
+/// Lưu ý kỹ thuật: Google không có API chính thức cho thư mục công khai
+/// mà không cần khóa API/OAuth, nên cách liệt kê ở đây đọc trang
+/// "embeddedfolderview" của Drive và phân tích HTML — là cách tốt nhất có
+/// thể (best-effort), có thể hỏng nếu Google đổi giao diện trang đó.
+/// Cách bền vững cho thư viện riêng tư là đăng nhập OAuth (DriveAuth).
+enum DrivePublicClient {
+    static let maxDepth = 5
+    static let maxTracks = 3000
+
+    /// Tách ID thư mục/file từ các dạng link Drive thường gặp.
+    static func parseID(from input: String) -> String? {
+        let trimmed = input.trimmingCharacters(in: .whitespacesAndNewlines)
+        if trimmed.isEmpty { return nil }
+
+        let patterns = [
+            "/folders/([A-Za-z0-9_-]+)",
+            "/file/d/([A-Za-z0-9_-]+)",
+            "[?&]id=([A-Za-z0-9_-]+)",
+            "/d/([A-Za-z0-9_-]+)"
+        ]
+        for pattern in patterns {
+            if let regex = try? NSRegularExpression(pattern: pattern),
+               let match = regex.firstMatch(
+                   in: trimmed,
+                   range: NSRange(trimmed.startIndex..., in: trimmed)
+               ),
+               match.numberOfRanges > 1,
+               let range = Range(match.range(at: 1), in: trimmed) {
+                return String(trimmed[range])
+            }
+        }
+        // Người dùng dán thẳng ID.
+        if trimmed.range(of: "^[A-Za-z0-9_-]{10,}$", options: .regularExpression) != nil {
+            return trimmed
+        }
+        return nil
+    }
+
+    static func looksLikeFolderLink(_ input: String) -> Bool {
+        input.contains("/folders/") || input.contains("embeddedfolderview")
+    }
+
+    static func streamURL(fileID: String) -> URL? {
+        var components = URLComponents()
+        components.scheme = "https"
+        components.host = "drive.usercontent.google.com"
+        components.path = "/download"
+        components.queryItems = [
+            URLQueryItem(name: "id", value: fileID),
+            URLQueryItem(name: "export", value: "download"),
+            URLQueryItem(name: "confirm", value: "t")
+        ]
+        return components.url
+    }
+
+    struct Entry {
+        var id: String
+        var name: String
+        var isFolder: Bool
+    }
+
+    /// Quét thư mục công khai đệ quy; mỗi thư mục con chứa nhạc = một album.
+    static func scanFolder(
+        folderID: String,
+        albumName: String,
+        depth: Int = 0,
+        collected: inout [Track]
+    ) async throws {
+        guard depth <= maxDepth, collected.count < maxTracks else { return }
+        let entries = try await listFolder(folderID: folderID)
+        for entry in entries {
+            if entry.isFolder {
+                try await scanFolder(
+                    folderID: entry.id,
+                    albumName: entry.name,
+                    depth: depth + 1,
+                    collected: &collected
+                )
+            } else if SupportedFormats.isPlayable(fileName: entry.name) {
+                let parsed = FilenameParser.parse(fileName: entry.name)
+                collected.append(
+                    Track(
+                        id: "drivePublic|" + entry.id,
+                        title: parsed.title,
+                        artist: parsed.artist,
+                        album: albumName,
+                        source: .drivePublic,
+                        driveFileID: entry.id,
+                        fileName: entry.name
+                    )
+                )
+                if collected.count >= maxTracks { return }
+            }
+        }
+    }
+
+    static func listFolder(folderID: String) async throws -> [Entry] {
+        var components = URLComponents()
+        components.scheme = "https"
+        components.host = "drive.google.com"
+        components.path = "/embeddedfolderview"
+        components.queryItems = [URLQueryItem(name: "id", value: folderID)]
+        guard let url = components.url else {
+            throw MusicCError.message("Link Drive không hợp lệ.")
+        }
+        var request = URLRequest(url: url)
+        request.setValue(
+            "Mozilla/5.0 (iPhone; CPU iPhone OS 16_0 like Mac OS X) AppleWebKit/605.1.15",
+            forHTTPHeaderField: "User-Agent"
+        )
+        let (data, response) = try await URLSession.shared.data(for: request)
+        if let http = response as? HTTPURLResponse, http.statusCode != 200 {
+            throw MusicCError.message(
+                "Drive trả về mã \(http.statusCode). Kiểm tra thư mục đã chia sẻ công khai chưa."
+            )
+        }
+        guard let html = String(data: data, encoding: .utf8) else {
+            throw MusicCError.message("Không đọc được nội dung thư mục Drive.")
+        }
+        let entries = parseEmbeddedFolderHTML(html)
+        if entries.isEmpty {
+            throw MusicCError.message(
+                "Không thấy file nào. Thư mục có thể chưa chia sẻ công khai, hoặc Google đã đổi giao diện trang liệt kê."
+            )
+        }
+        return entries
+    }
+
+    /// Phân tích HTML embeddedfolderview một cách phòng thủ:
+    /// mỗi mục là một khối "flip-entry" chứa id, link và tiêu đề.
+    static func parseEmbeddedFolderHTML(_ html: String) -> [Entry] {
+        var entries: [Entry] = []
+        var seen: Set<String> = []
+        let chunks = html.components(separatedBy: "flip-entry\" id=\"entry-")
+        for chunk in chunks.dropFirst() {
+            guard let idEnd = chunk.firstIndex(of: "\"") else { continue }
+            let entryID = String(chunk[..<idEnd])
+            guard !entryID.isEmpty, !seen.contains(entryID) else { continue }
+
+            var name: String?
+            if let titleRange = chunk.range(of: "flip-entry-title\">"),
+               let titleEnd = chunk[titleRange.upperBound...].firstIndex(of: "<") {
+                name = decodeHTMLEntities(String(chunk[titleRange.upperBound..<titleEnd]))
+                    .trimmingCharacters(in: .whitespacesAndNewlines)
+            }
+            guard let entryName = name, !entryName.isEmpty else { continue }
+
+            let isFolder = chunk.contains("/drive/folders/") || chunk.contains("/folders/")
+            seen.insert(entryID)
+            entries.append(Entry(id: entryID, name: entryName, isFolder: isFolder))
+        }
+        return entries
+    }
+
+    static func decodeHTMLEntities(_ text: String) -> String {
+        var result = text
+        let replacements: [(String, String)] = [
+            ("&amp;", "&"), ("&lt;", "<"), ("&gt;", ">"),
+            ("&quot;", "\""), ("&#39;", "'"), ("&apos;", "'"), ("&nbsp;", " ")
+        ]
+        for (entity, value) in replacements {
+            result = result.replacingOccurrences(of: entity, with: value)
+        }
+        return result
+    }
+}
+
+/// Provider Drive công khai theo giao diện CloudSourceProvider.
+struct DrivePublicProvider: CloudSourceProvider {
+    var kind: CloudProviderKind { .drivePublic }
+
+    func scan(input: String, rootAlbumName: String) async throws -> [Track] {
+        guard let id = DrivePublicClient.parseID(from: input) else {
+            throw MusicCError.message("Không tách được ID từ link Drive. Hãy dán link thư mục/file Drive đầy đủ.")
+        }
+        if DrivePublicClient.looksLikeFolderLink(input) || !input.contains("/file/") {
+            var tracks: [Track] = []
+            do {
+                try await DrivePublicClient.scanFolder(
+                    folderID: id,
+                    albumName: rootAlbumName.isEmpty ? "Drive công khai" : rootAlbumName,
+                    collected: &tracks
+                )
+            } catch {
+                // Có thể người dùng dán link file mà không có dấu hiệu rõ ràng:
+                // thử coi như một file đơn lẻ trước khi báo lỗi.
+                if input.contains("/file/") {
+                    return [singleFileTrack(id: id, albumName: rootAlbumName)]
+                }
+                throw error
+            }
+            if tracks.isEmpty {
+                throw MusicCError.message("Thư mục không có file nhạc phát được (FLAC/MP3/WAV/M4A/AIFF).")
+            }
+            return tracks
+        }
+        return [singleFileTrack(id: id, albumName: rootAlbumName)]
+    }
+
+    private func singleFileTrack(id: String, albumName: String) -> Track {
+        Track(
+            id: "drivePublic|" + id,
+            title: "Bài hát từ Drive",
+            artist: nil,
+            album: albumName.isEmpty ? "Drive công khai" : albumName,
+            source: .drivePublic,
+            driveFileID: id,
+            fileName: "drive-\(id).flac"
+        )
+    }
+}
