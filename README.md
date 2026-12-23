@@ -145,3 +145,5 @@ Chi tiết từng tính năng Android và cách làm tương đương trên iOS:
 Music-C Android phát hành theo giấy phép MIT. Bản iOS này là mã nguồn
 viết mới cho iOS, giữ tinh thần mã nguồn mở; khi phát hành công khai nên
 kèm file LICENSE MIT và ghi công tác giả gốc.
+
+> Lưu ý: repo được mở công khai để GitHub Actions build IPA (máy Mac cho repo public được ưu tiên và không tính phút).
