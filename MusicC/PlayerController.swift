@@ -234,7 +234,7 @@ final class PlayerController: NSObject, ObservableObject, AudioEngine {
             let asset = AVURLAsset(
                 url: url,
                 options: [
-                    AVURLAssetHTTPHeaderFieldsKey: ["Authorization": "Bearer \(token)"]
+                    "AVURLAssetHTTPHeaderFieldsKey": ["Authorization": "Bearer \(token)"]
                 ]
             )
             return AVPlayerItem(asset: asset)

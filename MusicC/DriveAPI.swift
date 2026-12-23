@@ -118,7 +118,7 @@ final class DriveAPIClient {
 /// Provider Drive đăng nhập theo giao diện CloudSourceProvider.
 @MainActor
 final class DriveOAuthProvider: CloudSourceProvider {
-    var kind: CloudProviderKind { .driveOAuth }
+    nonisolated var kind: CloudProviderKind { .driveOAuth }
     private let client: DriveAPIClient
 
     init(auth: DriveAuth) {

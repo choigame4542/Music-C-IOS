@@ -66,7 +66,7 @@ final class LibraryStore: ObservableObject {
             includingPropertiesForKeys: [.isRegularFileKey, .fileSizeKey],
             options: [.skipsHiddenFiles]
         ) {
-            for case let fileURL as URL in enumerator {
+            while let fileURL = enumerator.nextObject() as? URL {
                 guard SupportedFormats.isPlayable(fileName: fileURL.lastPathComponent) else { continue }
                 let relative = String(fileURL.path.dropFirst(rootPath.count))
                     .trimmingCharacters(in: CharacterSet(charactersIn: "/"))
