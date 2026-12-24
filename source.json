@@ -1,0 +1,38 @@
+{
+  "name": "Music-C iOS",
+  "subtitle": "Nghe nhạc lossless từ Drive trên iPhone",
+  "description": "Nguồn chính thức của Music-C iOS (bản dựng cho choigame4542). Thêm nguồn này vào SideStore/AltStore để cài và cập nhật Music-C một chạm mỗi khi có bản mới.",
+  "iconURL": "https://raw.githubusercontent.com/choigame4542/Music-C-iOS/main/MusicC/Assets.xcassets/AppIcon.appiconset/icon-1024.png",
+  "website": "https://github.com/choigame4542/Music-C-iOS",
+  "tintColor": "1DB954",
+  "featuredApps": ["com.choigame4542.musicc"],
+  "apps": [
+    {
+      "name": "Music-C",
+      "bundleIdentifier": "com.choigame4542.musicc",
+      "developerName": "choigame4542",
+      "subtitle": "Lossless cloud player cho iOS",
+      "localizedDescription": "Nghe FLAC/WAV/ALAC/MP3 từ Google Drive (link công khai hoặc đăng nhập), nhập nhạc từ Files, nghe offline, lời bài hát, yêu thích và playlist.",
+      "iconURL": "https://raw.githubusercontent.com/choigame4542/Music-C-iOS/main/MusicC/Assets.xcassets/AppIcon.appiconset/icon-1024.png",
+      "tintColor": "1DB954",
+      "category": "music",
+      "screenshots": [],
+      "versions": [
+        {
+          "version": "0.1.0",
+          "buildVersion": "1",
+          "date": "2026-12-23T16:44:00Z",
+          "localizedDescription": "Bản Phase 1 đầu tiên (build-4): Drive link công khai + OAuth, nhập FLAC từ Files, offline, lời bài hát, yêu thích/playlist, giao diện tiếng Việt.",
+          "downloadURL": "https://github.com/choigame4542/Music-C-iOS/releases/download/build-4/Music-C-iOS-unsigned.ipa",
+          "size": 954767,
+          "minOSVersion": "16.0"
+        }
+      ],
+      "appPermissions": {
+        "entitlements": [],
+        "privacy": {}
+      }
+    }
+  ],
+  "news": []
+}
