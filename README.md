@@ -148,3 +148,5 @@ viết mới cho iOS, giữ tinh thần mã nguồn mở; khi phát hành công 
 kèm file LICENSE MIT và ghi công tác giả gốc.
 
 > Lưu ý: repo được mở công khai để GitHub Actions build IPA (máy Mac cho repo public được ưu tiên và không tính phút).
+
+Bản 0.1.2: tab Nguồn dễ dùng hơn (dán nhầm link vào ô mã đăng nhập sẽ được gợi ý chuyển sang link công khai), phát Drive lỗi sẽ tự tải về máy rồi phát, thông báo lỗi tiếng Việt rõ ràng.
