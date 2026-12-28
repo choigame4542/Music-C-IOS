@@ -44,7 +44,7 @@ struct LibraryView: View {
     }
 
     var body: some View {
-        NavigationStack {
+        AppNavigation {
             List {
                 if library.allTracks.isEmpty {
                     Section {
@@ -125,7 +125,7 @@ struct LibraryView: View {
                     }
                 }
             }
-            .scrollContentBackground(themeModeRaw == ThemeMode.amoled.rawValue ? .hidden : .automatic)
+            .compatScrollContentBackground(hidden: themeModeRaw == ThemeMode.amoled.rawValue)
             .background(themeModeRaw == ThemeMode.amoled.rawValue ? Color.black : Color.clear)
             .navigationTitle("Thư viện")
             .searchable(text: $searchText, prompt: "Tìm bài hát, ca sĩ, album")

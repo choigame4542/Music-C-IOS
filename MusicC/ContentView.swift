@@ -1,6 +1,53 @@
 import SwiftUI
 import UIKit
 
+// MARK: - Tương thích iOS 15
+
+/// NavigationView (iOS 15) thay NavigationStack (iOS 16+), ép kiểu stack.
+struct AppNavigation<Content: View>: View {
+    @ViewBuilder let content: () -> Content
+
+    var body: some View {
+        NavigationView {
+            content()
+        }
+        .navigationViewStyle(.stack)
+    }
+}
+
+/// Hàng nhãn–giá trị thay LabeledContent (iOS 16+).
+struct InfoRow: View {
+    let label: String
+    let value: String
+
+    init(_ label: String, value: String) {
+        self.label = label
+        self.value = value
+    }
+
+    var body: some View {
+        HStack {
+            Text(label)
+            Spacer()
+            Text(value)
+                .foregroundColor(.secondary)
+                .multilineTextAlignment(.trailing)
+        }
+    }
+}
+
+extension View {
+    /// scrollContentBackground chỉ có từ iOS 16; iOS 15 giữ nền mặc định.
+    @ViewBuilder
+    func compatScrollContentBackground(hidden: Bool) -> some View {
+        if #available(iOS 16.0, *) {
+            self.scrollContentBackground(hidden ? .hidden : .automatic)
+        } else {
+            self
+        }
+    }
+}
+
 struct ContentView: View {
     @EnvironmentObject private var player: PlayerController
     @AppStorage("themeMode") private var themeModeRaw: String = ThemeMode.system.rawValue

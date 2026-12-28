@@ -15,7 +15,7 @@ struct SourcesView: View {
     @State private var errorText: String?
 
     var body: some View {
-        NavigationStack {
+        AppNavigation {
             Form {
                 localSection
                 drivePublicSection

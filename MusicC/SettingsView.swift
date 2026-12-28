@@ -14,7 +14,7 @@ struct SettingsView: View {
     }
 
     var body: some View {
-        NavigationStack {
+        AppNavigation {
             Form {
                 Section("Giao diện") {
                     Picker("Chủ đề", selection: themeBinding) {
@@ -37,7 +37,7 @@ struct SettingsView: View {
                     TextField("OAuth Client ID loại iOS", text: $auth.clientID)
                         .textInputAutocapitalization(.never)
                         .autocorrectionDisabled()
-                    LabeledContent(
+                    InfoRow(
                         "Trạng thái",
                         value: auth.isConnected
                             ? (auth.accountEmail ?? "Đã đăng nhập")
@@ -46,10 +46,10 @@ struct SettingsView: View {
                 }
 
                 Section("Thống kê") {
-                    LabeledContent("Bài trong thư viện", value: "\(library.allTracks.count)")
-                    LabeledContent("Tổng lượt nghe", value: "\(dataStore.totalPlayCount)")
-                    LabeledContent("Bài yêu thích", value: "\(dataStore.favoriteIDs.count)")
-                    LabeledContent("Playlist", value: "\(dataStore.playlists.count)")
+                    InfoRow("Bài trong thư viện", value: "\(library.allTracks.count)")
+                    InfoRow("Tổng lượt nghe", value: "\(dataStore.totalPlayCount)")
+                    InfoRow("Bài yêu thích", value: "\(dataStore.favoriteIDs.count)")
+                    InfoRow("Playlist", value: "\(dataStore.playlists.count)")
                 }
 
                 Section {
@@ -61,8 +61,8 @@ struct SettingsView: View {
                 }
 
                 Section("Giới thiệu") {
-                    LabeledContent("Ứng dụng", value: "Music-C cho iOS")
-                    LabeledContent("Phiên bản", value: appVersion)
+                    InfoRow("Ứng dụng", value: "Music-C cho iOS")
+                    InfoRow("Phiên bản", value: appVersion)
                     Text("Bản iOS viết lại từ ý tưởng Music-C Android (mã nguồn mở MIT của cuongqd85). Mục tiêu là gần đầy đủ tính năng bản Android v2.5.2, làm theo từng giai đoạn. Cập nhật app qua SideStore/AltStore.")
                         .font(.caption)
                         .foregroundColor(.secondary)

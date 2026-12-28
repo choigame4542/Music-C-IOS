@@ -12,7 +12,7 @@ struct LyricsView: View {
     @State private var isLoading = true
 
     var body: some View {
-        NavigationStack {
+        AppNavigation {
             Group {
                 if isLoading {
                     ProgressView("Đang tìm lời bài hát…")

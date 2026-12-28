@@ -3,6 +3,7 @@
 Bản iOS viết lại (native SwiftUI) lấy cảm hứng từ **Music-C Android** —
 trình nghe nhạc cloud & lossless mã nguồn mở MIT của cuongqd85.
 Mốc đối chiếu tính năng: **Music-C Android v2.5.2 (Build 51)**.
+Yêu cầu **iOS 15.0 trở lên** (từ bản 0.1.1; chạy được trên iPhone 8 Plus iOS 15.5).
 Chi tiết lộ trình: [docs/FEATURE_PARITY.md](docs/FEATURE_PARITY.md).
 
 > Đây là bản **MVP (giai đoạn 1)**: nghe nhạc từ Google Drive + thư viện

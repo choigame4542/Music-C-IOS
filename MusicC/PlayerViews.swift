@@ -65,7 +65,7 @@ struct NowPlayingView: View {
     @State private var showLyrics = false
 
     var body: some View {
-        NavigationStack {
+        AppNavigation {
             Group {
                 if let track = player.currentTrack {
                     content(track: track)

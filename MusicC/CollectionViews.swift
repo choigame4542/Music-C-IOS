@@ -155,10 +155,10 @@ struct StatsView: View {
     var body: some View {
         List {
             Section("Tổng quan") {
-                LabeledContent("Tổng số bài trong thư viện", value: "\(library.allTracks.count)")
-                LabeledContent("Tổng số album", value: "\(library.allAlbums.count)")
-                LabeledContent("Tổng lượt nghe", value: "\(dataStore.totalPlayCount)")
-                LabeledContent("Bài yêu thích", value: "\(dataStore.favoriteIDs.count)")
+                InfoRow("Tổng số bài trong thư viện", value: "\(library.allTracks.count)")
+                InfoRow("Tổng số album", value: "\(library.allAlbums.count)")
+                InfoRow("Tổng lượt nghe", value: "\(dataStore.totalPlayCount)")
+                InfoRow("Bài yêu thích", value: "\(dataStore.favoriteIDs.count)")
             }
 
             let top = dataStore.topPlayed(from: library.allTracks)
