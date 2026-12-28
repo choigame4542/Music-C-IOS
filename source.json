@@ -5,7 +5,9 @@
   "iconURL": "https://raw.githubusercontent.com/choigame4542/Music-C-iOS/main/MusicC/Assets.xcassets/AppIcon.appiconset/icon-1024.png",
   "website": "https://github.com/choigame4542/Music-C-iOS",
   "tintColor": "1DB954",
-  "featuredApps": ["com.choigame4542.musicc"],
+  "featuredApps": [
+    "com.choigame4542.musicc"
+  ],
   "apps": [
     {
       "name": "Music-C",
@@ -18,6 +20,15 @@
       "category": "music",
       "screenshots": [],
       "versions": [
+        {
+          "version": "0.1.1",
+          "buildVersion": "2",
+          "date": "2026-12-28T15:17:07Z",
+          "localizedDescription": "Bản 0.1.1 (build-6): hỗ trợ iOS 15.0 trở lên, chạy trên iPhone 8 Plus iOS 15.5. Drive link công khai + OAuth, nhập FLAC từ Files, tải offline, lời bài hát, yêu thích/playlist, giao diện tiếng Việt.",
+          "downloadURL": "https://github.com/choigame4542/Music-C-iOS/releases/download/build-6/Music-C-iOS-unsigned.ipa",
+          "size": 960216,
+          "minOSVersion": "15.0"
+        },
         {
           "version": "0.1.0",
           "buildVersion": "1",
