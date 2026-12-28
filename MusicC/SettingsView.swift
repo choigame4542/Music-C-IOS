@@ -37,6 +37,11 @@ struct SettingsView: View {
                     TextField("OAuth Client ID loại iOS", text: $auth.clientID)
                         .textInputAutocapitalization(.never)
                         .autocorrectionDisabled()
+                    if auth.clientID.lowercased().contains("drive.google.com") || auth.clientID.lowercased().hasPrefix("http") {
+                        Text("Đây là link Drive, không phải mã đăng nhập. Hãy dán link ở tab Nguồn, mục Cách 1.")
+                            .font(.caption)
+                            .foregroundColor(.orange)
+                    }
                     InfoRow(
                         "Trạng thái",
                         value: auth.isConnected

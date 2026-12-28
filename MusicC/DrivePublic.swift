@@ -189,7 +189,7 @@ struct DrivePublicProvider: CloudSourceProvider {
                 // Có thể người dùng dán link file mà không có dấu hiệu rõ ràng:
                 // thử coi như một file đơn lẻ trước khi báo lỗi.
                 if input.contains("/file/") {
-                    return [singleFileTrack(id: id, albumName: rootAlbumName)]
+                    return [await singleFileTrack(id: id, albumName: rootAlbumName)]
                 }
                 throw error
             }
@@ -198,10 +198,46 @@ struct DrivePublicProvider: CloudSourceProvider {
             }
             return tracks
         }
-        return [singleFileTrack(id: id, albumName: rootAlbumName)]
+        return [await singleFileTrack(id: id, albumName: rootAlbumName)]
     }
 
-    private func singleFileTrack(id: String, albumName: String) -> Track {
+    /// Thử lấy tên file thật từ header Content-Disposition (không cần khóa API).
+    static func resolveFileName(fileID: String) async -> String? {
+        guard let url = DrivePublicClient.streamURL(fileID: fileID) else { return nil }
+        var request = URLRequest(url: url)
+        request.httpMethod = "HEAD"
+        request.timeoutInterval = 15
+        guard let (_, response) = try? await URLSession.shared.data(for: request),
+              let http = response as? HTTPURLResponse, http.statusCode == 200,
+              let disposition = http.value(forHTTPHeaderField: "Content-Disposition") else {
+            return nil
+        }
+        // filename*=UTF-8''ten%20file.flac  hoặc  filename="ten file.flac"
+        if let range = disposition.range(of: "filename*=UTF-8''") {
+            let raw = String(disposition[range.upperBound...]).trimmingCharacters(in: CharacterSet(charactersIn: "\"; "))
+            return raw.removingPercentEncoding
+        }
+        if let range = disposition.range(of: "filename=\"") {
+            let rest = disposition[range.upperBound...]
+            if let end = rest.firstIndex(of: "\"") { return String(rest[..<end]) }
+        }
+        return nil
+    }
+
+    private func singleFileTrack(id: String, albumName: String) async -> Track {
+        if let name = await Self.resolveFileName(fileID: id),
+           SupportedFormats.isPlayable(fileName: name) {
+            let parsed = FilenameParser.parse(fileName: name)
+            return Track(
+                id: "drivePublic|" + id,
+                title: parsed.title,
+                artist: parsed.artist,
+                album: albumName.isEmpty ? "Drive công khai" : albumName,
+                source: .drivePublic,
+                driveFileID: id,
+                fileName: name
+            )
+        }
         Track(
             id: "drivePublic|" + id,
             title: "Bài hát từ Drive",

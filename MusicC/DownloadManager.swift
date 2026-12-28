@@ -43,7 +43,7 @@ final class DownloadManager: ObservableObject {
             try await performDownload(request: request, trackID: track.id, destination: destination)
             await library.scanLocal()
         } catch {
-            errorMessage = "Tải \"\(track.title)\" thất bại: \(error.localizedDescription)"
+            errorMessage = "Tải \"\(track.title)\" không được. Kiểm tra mạng và chắc chắn file đã chia sẻ \"Bất kỳ ai có đường liên kết\", rồi thử lại."
         }
     }
 
@@ -88,6 +88,11 @@ final class DownloadManager: ObservableObject {
                     continuation.resume(
                         throwing: MusicCError.message("Máy chủ trả về mã \(http.statusCode).")
                     )
+                    return
+                }
+                if let http = response as? HTTPURLResponse,
+                   (http.mimeType ?? "").contains("text/html") {
+                    continuation.resume(throwing: MusicCError.message("File chưa chia sẻ công khai nên Drive không cho tải."))
                     return
                 }
                 guard let tempURL = tempURL else {

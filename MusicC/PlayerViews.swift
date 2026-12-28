@@ -18,7 +18,7 @@ struct MiniPlayerView: View {
                                 .font(.subheadline.bold())
                                 .lineLimit(1)
                                 .foregroundColor(.primary)
-                            Text(track.artistDisplay)
+                            Text(player.statusMessage ?? track.artistDisplay)
                                 .font(.caption)
                                 .foregroundColor(.secondary)
                                 .lineLimit(1)

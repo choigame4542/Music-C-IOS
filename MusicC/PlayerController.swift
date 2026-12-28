@@ -18,6 +18,9 @@ final class PlayerController: NSObject, ObservableObject, AudioEngine {
     @Published var repeatMode: RepeatMode = .off
     @Published var speed: Double = 1.0
     @Published var errorMessage: String?
+    @Published var statusMessage: String?
+    private var fallbackAttempted: Set<String> = []
+    private var downloadObservation: NSKeyValueObservation?
     @Published var sleepDeadline: Date?
 
     private let player = AVPlayer()
@@ -185,6 +188,7 @@ final class PlayerController: NSObject, ObservableObject, AudioEngine {
         currentTime = 0
         duration = queue[index].duration ?? 0
         errorMessage = nil
+        statusMessage = nil
         let track = queue[index]
 
         loadTask?.cancel()
@@ -205,7 +209,7 @@ final class PlayerController: NSObject, ObservableObject, AudioEngine {
             } catch {
                 if Task.isCancelled { return }
                 self.isPlaying = false
-                self.errorMessage = "Không phát được \"\(track.title)\": \(error.localizedDescription)"
+                self.errorMessage = "Không phát được \"\(track.title)\". Kiểm tra mạng rồi bấm phát lại; nếu vẫn lỗi, nhấn giữ bài và chọn Tải về nghe offline."
             }
         }
     }
@@ -270,11 +274,10 @@ final class PlayerController: NSObject, ObservableObject, AudioEngine {
         statusObservation = item.observe(\.status, options: [.new]) { [weak self] observedItem, _ in
             if observedItem.status == .failed {
                 let message = observedItem.error?.localizedDescription ?? "Lỗi không rõ."
+                _ = message
                 Task { @MainActor in
                     guard let self = self else { return }
-                    self.isPlaying = false
-                    let title = self.currentTrack?.title ?? "bài hát"
-                    self.errorMessage = "Không phát được \"\(title)\": \(message)"
+                    self.handlePlaybackFailure()
                 }
             }
         }
@@ -337,10 +340,81 @@ final class PlayerController: NSObject, ObservableObject, AudioEngine {
 
     @objc private func itemFailed(_ notification: Notification) {
         Task { @MainActor in
-            self.isPlaying = false
-            let title = self.currentTrack?.title ?? "bài hát"
-            self.errorMessage = "Phát \"\(title)\" bị lỗi giữa chừng. Kiểm tra mạng rồi thử lại."
+            self.handlePlaybackFailure()
         }
+    }
+
+    /// Phát trực tiếp từ Drive lỗi (vd Operation Stopped): tự tải về máy rồi phát bản local.
+    private func handlePlaybackFailure() {
+        guard let track = currentTrack else { isPlaying = false; return }
+        if track.source == .drivePublic,
+           library.localFileURL(for: track) == nil,
+           !fallbackAttempted.contains(track.id),
+           let fileID = track.driveFileID,
+           let url = DrivePublicClient.streamURL(fileID: fileID) {
+            fallbackAttempted.insert(track.id)
+            isPlaying = false
+            statusMessage = "Phát trực tiếp không được, đang tải bài về máy…"
+            let index = currentIndex
+            let destination = library.downloadDestination(for: track)
+            loadTask?.cancel()
+            loadTask = Task { [weak self] in
+                guard let self = self else { return }
+                do {
+                    try FileManager.default.createDirectory(
+                        at: destination.deletingLastPathComponent(),
+                        withIntermediateDirectories: true
+                    )
+                    try await self.downloadFile(from: url, to: destination)
+                    if Task.isCancelled { return }
+                    await self.library.scanLocal()
+                    self.statusMessage = nil
+                    self.loadAndPlay(index: index)
+                } catch {
+                    if Task.isCancelled { return }
+                    self.statusMessage = nil
+                    self.isPlaying = false
+                    self.errorMessage = "Không tải được \"\(track.title)\" từ Drive. Kiểm tra mạng và chắc chắn file/thư mục đã chia sẻ \"Bất kỳ ai có đường liên kết\", rồi thử lại."
+                }
+            }
+            return
+        }
+        isPlaying = false
+        statusMessage = nil
+        errorMessage = "Không phát được \"\(track.title)\". Kiểm tra mạng rồi thử lại; nếu vẫn lỗi, nhấn giữ bài và chọn Tải về nghe offline."
+    }
+
+    private func downloadFile(from url: URL, to destination: URL) async throws {
+        try await withCheckedThrowingContinuation { (continuation: CheckedContinuation<Void, Error>) in
+            let task = URLSession.shared.downloadTask(with: url) { tempURL, response, error in
+                if let error = error { continuation.resume(throwing: error); return }
+                if let http = response as? HTTPURLResponse,
+                   http.statusCode != 200 || (http.mimeType ?? "").contains("text/html") {
+                    continuation.resume(throwing: MusicCError.message("Drive không cho tải file này."))
+                    return
+                }
+                guard let tempURL = tempURL else {
+                    continuation.resume(throwing: MusicCError.message("Không nhận được file."))
+                    return
+                }
+                do {
+                    if FileManager.default.fileExists(atPath: destination.path) {
+                        try FileManager.default.removeItem(at: destination)
+                    }
+                    try FileManager.default.moveItem(at: tempURL, to: destination)
+                    continuation.resume()
+                } catch { continuation.resume(throwing: error) }
+            }
+            downloadObservation = task.progress.observe(\.fractionCompleted) { [weak self] progress, _ in
+                let percent = Int(progress.fractionCompleted * 100)
+                Task { @MainActor in
+                    self?.statusMessage = "Đang tải bài về máy… \(percent)%"
+                }
+            }
+            task.resume()
+        }
+        downloadObservation?.invalidate()
+        downloadObservation = nil
     }
 
     @objc private func audioSessionInterrupted(_ notification: Notification) {

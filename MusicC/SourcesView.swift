@@ -71,7 +71,7 @@ struct SourcesView: View {
 
     private var drivePublicSection: some View {
         Section {
-            TextField("Link thư mục hoặc file Drive công khai", text: $publicLink)
+            TextField("Dán link thư mục Drive vào đây", text: $publicLink)
                 .textInputAutocapitalization(.never)
                 .autocorrectionDisabled()
                 .keyboardType(.URL)
@@ -79,14 +79,14 @@ struct SourcesView: View {
             Button {
                 addPublicDrive()
             } label: {
-                Label("Quét và thêm vào thư viện", systemImage: "link.badge.plus")
+                Label("Thêm nhạc từ link này", systemImage: "link.badge.plus")
             }
             .disabled(publicLink.trimmingCharacters(in: .whitespaces).isEmpty || isWorking)
             Text("Chỉ dùng được khi thư mục đã chia sẻ \"Bất kỳ ai có đường liên kết\". Ai có link cũng xem được nhạc của bạn, nên thư viện riêng tư nên dùng đăng nhập ở mục dưới.")
                 .font(.caption)
                 .foregroundColor(.secondary)
         } header: {
-            Text("Google Drive — link công khai")
+            Text("Cách 1: dán link Drive (dễ nhất)")
         }
     }
 
@@ -95,6 +95,18 @@ struct SourcesView: View {
             TextField("OAuth Client ID loại iOS của bạn", text: $auth.clientID)
                 .textInputAutocapitalization(.never)
                 .autocorrectionDisabled()
+            if clientIDLooksLikeDriveLink {
+                VStack(alignment: .leading, spacing: 8) {
+                    Label("Đây là link Drive, không phải mã đăng nhập. Ô này chỉ nhận mã dạng …apps.googleusercontent.com.", systemImage: "exclamationmark.triangle.fill")
+                        .font(.caption)
+                        .foregroundColor(.orange)
+                    Button {
+                        useClientIDFieldAsPublicLink()
+                    } label: {
+                        Label("Dùng link này để thêm nhạc luôn", systemImage: "link.badge.plus")
+                    }
+                }
+            }
             if auth.isConnected {
                 Label(
                     auth.accountEmail.map { "Đã đăng nhập: \($0)" } ?? "Đã đăng nhập Google Drive",
@@ -123,7 +135,7 @@ struct SourcesView: View {
                 } label: {
                     Label("Đăng nhập Google Drive", systemImage: "person.crop.circle.badge.plus")
                 }
-                .disabled(auth.isWorking)
+                .disabled(auth.isWorking || clientIDLooksLikeDriveLink)
             }
             if let authError = auth.errorMessage {
                 Text(authError)
@@ -134,7 +146,7 @@ struct SourcesView: View {
                 .font(.caption)
                 .foregroundColor(.secondary)
         } header: {
-            Text("Google Drive — đăng nhập (riêng tư)")
+            Text("Cách 2: đăng nhập Drive riêng tư (nâng cao)")
         }
     }
 
@@ -158,6 +170,18 @@ struct SourcesView: View {
     }
 
     // MARK: Hành động
+
+    private var clientIDLooksLikeDriveLink: Bool {
+        let value = auth.clientID.trimmingCharacters(in: .whitespacesAndNewlines).lowercased()
+        return value.contains("drive.google.com") || value.contains("docs.google.com")
+            || value.hasPrefix("http://") || value.hasPrefix("https://")
+    }
+
+    private func useClientIDFieldAsPublicLink() {
+        publicLink = auth.clientID.trimmingCharacters(in: .whitespacesAndNewlines)
+        auth.clientID = ""
+        addPublicDrive()
+    }
 
     private func handleImport(_ result: Result<[URL], Error>) {
         switch result {
