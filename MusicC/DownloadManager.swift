@@ -99,6 +99,10 @@ final class DownloadManager: ObservableObject {
                     continuation.resume(throwing: MusicCError.message("Không nhận được file tải về."))
                     return
                 }
+                guard DrivePublicClient.looksLikeAudioFile(at: tempURL) else {
+                    continuation.resume(throwing: MusicCError.message("Drive trả về trang lỗi thay vì file nhạc. File/thư mục có thể chưa chia sẻ công khai."))
+                    return
+                }
                 do {
                     if FileManager.default.fileExists(atPath: destination.path) {
                         try FileManager.default.removeItem(at: destination)

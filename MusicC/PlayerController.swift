@@ -397,6 +397,10 @@ final class PlayerController: NSObject, ObservableObject, AudioEngine {
                     continuation.resume(throwing: MusicCError.message("Không nhận được file."))
                     return
                 }
+                guard DrivePublicClient.looksLikeAudioFile(at: tempURL) else {
+                    continuation.resume(throwing: MusicCError.message("Drive trả về trang lỗi thay vì file nhạc."))
+                    return
+                }
                 do {
                     if FileManager.default.fileExists(atPath: destination.path) {
                         try FileManager.default.removeItem(at: destination)

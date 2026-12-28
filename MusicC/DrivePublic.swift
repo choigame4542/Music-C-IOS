@@ -57,6 +57,24 @@ enum DrivePublicClient {
         return components.url
     }
 
+    /// File tải về có đúng là nhạc không (tránh lưu trang HTML lỗi của Drive thành bài hát).
+    static func looksLikeAudioFile(at url: URL) -> Bool {
+        guard let handle = try? FileHandle(forReadingFrom: url) else { return false }
+        defer { try? handle.close() }
+        let head = handle.readData(ofLength: 16)
+        guard head.count >= 4 else { return false }
+        let bytes = [UInt8](head)
+        if bytes[0] == 0x3C { return false } // '<' -> HTML
+        let text = String(bytes: bytes, encoding: .ascii) ?? ""
+        if text.hasPrefix("fLaC") || text.hasPrefix("ID3") || text.hasPrefix("RIFF")
+            || text.hasPrefix("OggS") || text.contains("ftyp") { return true }
+        // MP3 frame sync / AAC ADTS
+        if bytes[0] == 0xFF && (bytes[1] & 0xE0) == 0xE0 { return true }
+        // Định dạng khác: chấp nhận nếu file đủ lớn (>100 KB)
+        let size = (try? FileManager.default.attributesOfItem(atPath: url.path)[.size] as? Int) ?? 0
+        return (size ?? 0) > 100_000
+    }
+
     struct Entry {
         var id: String
         var name: String
@@ -186,15 +204,16 @@ struct DrivePublicProvider: CloudSourceProvider {
                     collected: &tracks
                 )
             } catch {
-                // Có thể người dùng dán link file mà không có dấu hiệu rõ ràng:
-                // thử coi như một file đơn lẻ trước khi báo lỗi.
+                if DrivePublicClient.looksLikeFolderLink(input) {
+                    throw MusicCError.message("Không đọc được thư mục Drive này. Hãy chắc chắn thư mục đã chia sẻ \"Bất kỳ ai có đường liên kết\" và link dán đúng là link thư mục, rồi thử lại.")
+                }
                 if input.contains("/file/") {
                     return [await singleFileTrack(id: id, albumName: rootAlbumName)]
                 }
                 throw error
             }
             if tracks.isEmpty {
-                throw MusicCError.message("Thư mục không có file nhạc phát được (FLAC/MP3/WAV/M4A/AIFF).")
+                throw MusicCError.message("Đọc được thư mục nhưng không thấy bài nhạc nào (FLAC/MP3/WAV/M4A/AIFF). Kiểm tra lại thư mục đã chia sẻ công khai chưa.")
             }
             return tracks
         }
@@ -245,7 +264,7 @@ struct DrivePublicProvider: CloudSourceProvider {
             album: albumName.isEmpty ? "Drive công khai" : albumName,
             source: .drivePublic,
             driveFileID: id,
-            fileName: "drive-\(id).flac"
+            fileName: "Bài hát từ Drive.flac"
         )
     }
 }
