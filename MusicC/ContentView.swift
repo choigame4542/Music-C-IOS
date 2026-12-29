@@ -81,6 +81,8 @@ struct ContentView: View {
                 MiniPlayerView {
                     showNowPlaying = true
                 }
+                // Nâng mini-player lên trên thanh tab để không che nút Thư viện/Nguồn/Cài đặt.
+                .padding(.bottom, 58)
             }
         }
         .sheet(isPresented: $showNowPlaying) {

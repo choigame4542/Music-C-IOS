@@ -255,6 +255,10 @@ enum FilenameParser {
     static func parse(fileName: String) -> (title: String, artist: String?) {
         var base = (fileName as NSString).deletingPathExtension
         base = base.trimmingCharacters(in: .whitespaces)
+        // Tên file tải tạm kiểu drive-<ID> không hiện ID thô cho người dùng.
+        if base.lowercased().hasPrefix("drive-"), base.count > 20 {
+            return (title: "Bài hát từ Drive", artist: nil)
+        }
 
         // Bỏ số thứ tự đầu file: "02. ", "[01] ", "02) ", "02 - ", "02 "
         let patterns = [
