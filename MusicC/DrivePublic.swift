@@ -257,7 +257,7 @@ struct DrivePublicProvider: CloudSourceProvider {
                 fileName: name
             )
         }
-        Track(
+        return Track(
             id: "drivePublic|" + id,
             title: "Bài hát từ Drive",
             artist: nil,
