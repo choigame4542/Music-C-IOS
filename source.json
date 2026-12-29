@@ -21,6 +21,15 @@
       "screenshots": [],
       "versions": [
         {
+          "version": "0.1.2",
+          "buildVersion": "3",
+          "date": "2026-12-29T13:59:57Z",
+          "localizedDescription": "Bản 0.1.2 (build-13): sửa dán link Drive nhầm ô, quét thư mục công khai đúng album, phát lỗi tự tải về, lỗi tiếng Việt, thanh phát nhạc không che tab. iOS 15.0 trở lên.",
+          "downloadURL": "https://github.com/choigame4542/Music-C-iOS/releases/download/build-13/Music-C-iOS-unsigned.ipa",
+          "size": 976340,
+          "minOSVersion": "15.0"
+        },
+        {
           "version": "0.1.1",
           "buildVersion": "2",
           "date": "2026-12-28T15:17:07Z",
